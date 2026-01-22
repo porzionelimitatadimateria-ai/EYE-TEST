@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eye Tracking Test</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/facemesh"></script>
+
+<style>
+body { margin:0; background:black; color:white; text-align:center; overflow:hidden; font-family:Arial; }
+video { display:none; }
+#eye-dot { position:fixed; width:15px; height:15px; background:red; border-radius:50%; pointer-events:none; z-index:9999; }
+#text { position:fixed; top:10px; width:100%; font-size:22px; }
+</style>
+</head>
+<body>
+
+<div id="text">Caricamento modello…</div>
+<video id="webcam" autoplay playsinline></video>
+<div id="eye-dot"></div>
+
+<script>
+async function setupCamera() {
+    const video = document.getElementById("webcam");
+    const stream = await navigator.mediaDevices.getUserMedia({ video:true });
+    video.srcObject = stream;
+    await new Promise(resolve => (video.onloadedmetadata = resolve));
+}
+
+async function main() {
+    await setupCamera();
+    const text = document.getElementById("text");
+    const video = document.getElementById("webcam");
+    const eyeDot = document.getElementById("eye-dot");
+
+    text.innerText = "Caricamento FaceMesh…";
+    const model = await facemesh.load();
+    text.innerText = "Segui lo schermo con gli occhi!";
+    eyeDot.style.display = "block";
+
+    async function renderLoop() {
+        const predictions = await model.estimateFaces(video);
+        if(predictions.length > 0){
+            const keypoints = predictions[0].scaledMesh;
+            const leftIris = keypoints[468];
+            const rightIris = keypoints[473];
+            const gazeX = (leftIris[0]+rightIris[0])/2;
+            const gazeY = (leftIris[1]+rightIris[1])/2;
+            eyeDot.style.left = gazeX + "px";
+            eyeDot.style.top = gazeY + "px";
+        }
+        requestAnimationFrame(renderLoop);
+    }
+    renderLoop();
+}
+main();
+</script>
+
+</body>
+</html>
